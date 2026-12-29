@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
- * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides. Désactiver l'extension retire tout.
- * Version:     1.2.1
+ * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, signature de la rédaction et crédits des vidéos. Désactiver l'extension retire tout.
+ * Version:     1.3.0
  * License:     GPL-2.0-or-later
  */
 
@@ -13,6 +13,10 @@ final class TU_Seo {
 	const FAQ_PAGE    = 1002;
 	const RETURN_PAGE = 13;
 	const INDEX_KEY   = 'tu_seo_index';
+	/** Compte qui signe les articles au nom de la rédaction. */
+	const EDITORIAL   = 4;
+	/** Option : identifiant de vidéo YouTube => [ nom de la chaîne, adresse ]. */
+	const CREDITS     = 'tu_seo_video_credits';
 
 	/** Mot du titre de l'article => catégorie de produits (la première qui correspond gagne). */
 	const COLLECTIONS = array(
@@ -55,6 +59,8 @@ final class TU_Seo {
 		add_filter( 'the_content', array( $this, 'post_content' ), 100000 );
 		add_action( 'woocommerce_after_shop_loop', array( $this, 'category_guides' ), 50 );
 		add_filter( 'get_the_archive_description', array( $this, 'author_profile' ), 100 );
+		add_filter( 'the_content', array( $this, 'video_credits' ), 100001 );
+		add_filter( 'pre_get_avatar_data', array( $this, 'editorial_avatar' ), 10, 2 );
 		add_action( 'wp_head', array( $this, 'css' ), 101 );
 		add_action( 'save_post_post', array( $this, 'flush' ) );
 	}
@@ -83,9 +89,7 @@ final class TU_Seo {
 		if ( function_exists( 'is_product' ) && is_product() ) {
 			$data = $this->offer_policies( $data );
 		}
-		if ( is_author() ) {
-			$data = $this->author_schema( $data );
-		}
+		$data = $this->editorial_schema( $data );
 		if ( is_page( self::FAQ_PAGE ) ) {
 			$faq = $this->faq_entities( self::FAQ_PAGE );
 			if ( $faq ) {
@@ -100,22 +104,74 @@ final class TU_Seo {
 		return $data;
 	}
 
-	/** Relie la page de profil à la personne et indique les sujets de ses articles. */
-	private function author_schema( $data ) {
-		$person = null;
+	/** La rédaction est une organisation, pas une personne. */
+	private function editorial_schema( $data ) {
+		$url = get_author_posts_url( self::EDITORIAL );
 		foreach ( $data as $key => $node ) {
-			if ( is_array( $node ) && 'Person' === ( $node['@type'] ?? '' ) && isset( $node['@id'] ) ) {
-				$person                    = $node['@id'];
-				$data[ $key ]['jobTitle']   = 'Autrice dei tutorial';
-				$data[ $key ]['knowsAbout'] = array( 'Uncinetto', 'Borse all\'uncinetto', 'Punti base dell\'uncinetto', 'Filati e rafia' );
+			if ( ! is_array( $node ) ) {
+				continue;
 			}
-		}
-		foreach ( $data as $key => $node ) {
-			if ( $person && is_array( $node ) && 'ProfilePage' === ( $node['@type'] ?? '' ) ) {
-				$data[ $key ]['mainEntity'] = array( '@id' => $person );
+			if ( 'Person' === ( $node['@type'] ?? '' ) && $url === ( $node['@id'] ?? '' ) ) {
+				unset( $node['worksFor'] );
+				$node['@type']              = 'Organization';
+				$node['parentOrganization'] = array( '@id' => home_url( '/#organization' ) );
+				$node['knowsAbout']         = array( 'Uncinetto', 'Borse all\'uncinetto', 'Punti base dell\'uncinetto', 'Filati e rafia' );
+				$data[ $key ]               = $node;
+			} elseif ( 'ProfilePage' === ( $node['@type'] ?? '' ) && is_author( self::EDITORIAL ) ) {
+				$data[ $key ]['mainEntity'] = array( '@id' => $url );
 			}
 		}
 		return $data;
+	}
+
+	/** Le logo du site remplace le portrait pour la rédaction. */
+	public function editorial_avatar( $args, $id_or_email ) {
+		$id = 0;
+		if ( is_numeric( $id_or_email ) ) {
+			$id = (int) $id_or_email;
+		} elseif ( $id_or_email instanceof WP_User ) {
+			$id = $id_or_email->ID;
+		} elseif ( $id_or_email instanceof WP_Post ) {
+			$id = (int) $id_or_email->post_author;
+		} elseif ( is_string( $id_or_email ) && is_email( $id_or_email ) ) {
+			$user = get_user_by( 'email', $id_or_email );
+			$id   = $user ? $user->ID : 0;
+		}
+		$icon = self::EDITORIAL === $id ? get_site_icon_url( 192 ) : '';
+		if ( $icon ) {
+			$args['url']          = $icon;
+			$args['found_avatar'] = true;
+		}
+		return $args;
+	}
+
+	/** Sous chaque vidéo YouTube : le nom de la créatrice et un lien vers sa chaîne. */
+	public function video_credits( $content ) {
+		if ( ! is_singular( 'post' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+		$credits = get_option( self::CREDITS, array() );
+		$credit  = function ( $id ) use ( $credits ) {
+			return empty( $credits[ $id ][1] ) ? '' : 'Video di <a href="' . esc_url( $credits[ $id ][1] ) . '" target="_blank" rel="noopener">' . esc_html( $credits[ $id ][0] ) . '</a>';
+		};
+		$out     = preg_replace_callback(
+			'~<iframe\b[^>]*youtube(?:-nocookie)?\.com/embed/([\w-]{11})[^>]*>\s*</iframe>(?:\s*</div>\s*</figure>)?~i',
+			function ( $m ) use ( $credit ) {
+				$c = $credit( $m[1] );
+				return $m[0] . ( $c ? '<span class="tu-credit">' . $c . '</span>' : '' );
+			},
+			$content
+		);
+		$out     = null === $out ? $content : $out;
+		$links   = preg_replace_callback(
+			'~<a href="https://www\.youtube\.com/watch\?v=([\w-]{11})"[^>]*>Guarda il video tutorial su YouTube</a>~',
+			function ( $m ) use ( $credit ) {
+				$c = $credit( $m[1] );
+				return $m[0] . ( $c ? '<span class="tu-credit">' . $c . '</span>' : '' );
+			},
+			$out
+		);
+		return null === $links ? $out : $links;
 	}
 
 	/** Livraison et retours, tels qu'annoncés dans les pages « Politica di Spedizione » et « Politica di Rimborso e Reso ». */
@@ -337,7 +393,7 @@ final class TU_Seo {
 		$user  = get_queried_object();
 		$count = (int) count_user_posts( $user->ID, 'post', true );
 		$html  = '<div class="tu-author"><div class="tu-author-top">' . get_avatar( $user->ID, 192, '', $user->display_name );
-		$html .= '<div><p class="tu-author-role">Autrice dei tutorial di ' . esc_html( get_bloginfo( 'name' ) ) . '</p>';
+		$html .= '<div><p class="tu-author-role">La redazione del blog</p>';
 		$html .= '<p class="tu-author-count">' . esc_html( number_format_i18n( $count ) ) . ' guide pubblicate</p></div></div>';
 		$html .= wpautop( wp_kses_post( $user->description ) ) . '<div class="tu-author-guides">';
 		foreach ( self::AUTHOR_GUIDES as $theme => $guides ) {
@@ -358,6 +414,9 @@ final class TU_Seo {
 	public function css() {
 		if ( is_author() ) {
 			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
+		}
+		if ( is_singular( 'post' ) ) {
+			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a{text-decoration:underline}</style>\n";
 		}
 		if ( is_singular( 'post' ) || ( function_exists( 'is_product_category' ) && is_product_category() ) ) {
 			echo "<style id=\"tu-seo\">.tu-links{clear:both;margin:2.5em 0 1.5em;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-links h2{margin:0 0 .6em;font-size:1.25em}.tu-links ul{margin:0 0 0 1.2em}.tu-links li{margin:0 0 .5em}.tu-links p{margin:1em 0 0}.tu-links a{text-decoration:underline}</style>\n";
