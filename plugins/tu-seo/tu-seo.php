@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
- * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur et crédits des vidéos. Désactiver l'extension retire tout.
- * Version:     1.5.0
+ * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur, crédits des vidéos et date de mise à jour. Désactiver l'extension retire tout.
+ * Version:     1.6.1
  * License:     GPL-2.0-or-later
  */
 
@@ -30,27 +30,30 @@ final class TU_Seo {
 	/** Guides mis en avant sur la page auteur : thème => article => libellé. */
 	const AUTHOR_GUIDES = array(
 		'Per iniziare'           => array(
-			12984 => 'Fare la catenella',
-			13000 => 'Lavorare il punto basso',
-			13008 => 'Fare il cerchio magico',
+			12634 => 'Imparare da zero',
+			12413 => 'Lavorare il punto basso',
+			12755 => 'Fare il cerchio magico',
 			13089 => 'Creare la prima borsa',
 		),
 		'Modelli di borse'       => array(
-			13123 => 'Borsa a secchiello',
-			13125 => 'Borsa a tracolla',
-			13479 => 'Borsa in rafia',
-			13137 => 'Borsa granny',
+			13539 => 'Borsa a secchiello',
+			12661 => 'Borsa a tracolla',
+			12691 => 'Borsa in rafia',
+			12863 => 'Borsa granny',
 		),
 		'Rifiniture e assemblaggio' => array(
-			13095 => 'Cucire la fodera',
-			13085 => 'Attaccare la cerniera',
-			13083 => 'Attaccare i manici',
-			12648 => 'Irrigidire la borsa',
+			12392 => 'Cucire la fodera',
+			12425 => 'Chiudere il lavoro',
+			12431 => 'Attaccare i manici',
+			12537 => 'Irrigidire la borsa',
 		),
 	);
 
 	/** Mots trop fréquents pour rapprocher deux articles. */
-	const STOP = 'come fare una uno del della delle degli dei con per all alla alle allo dal dalla che non nel nella tuo tua tuoi tue piu passo dopo uncinetto tutorial guida segreto trucco metodo perfetto perfetta perfetti facile facili risultato creare crea realizzare subito ora lavoro lavori minuti principianti ecco';
+	const STOP = 'come fare una uno del della delle degli dei con per all alla alle allo dal dalla che non nel nella tuo tua tuoi tue piu passo dopo uncinetto tutorial guida segreto trucco metodo perfetto perfetta perfetti facile facili risultato creare crea realizzare subito ora lavoro lavori minuti principianti ecco segui trend nuovo nuova anno questo questa questi veloce originale super completo completa semplice';
+
+	/** Date (AAAA-MM-JJ) de la dernière vraie réécriture, saisie à la main : une retouche mineure ne compte pas. */
+	const UPDATED = 'tu_seo_updated';
 
 	public function __construct() {
 		add_filter( 'rank_math/json_ld', array( $this, 'json_ld' ), 99 );
@@ -60,6 +63,16 @@ final class TU_Seo {
 		add_filter( 'the_content', array( $this, 'video_credits' ), 100001 );
 		add_action( 'wp_head', array( $this, 'css' ), 101 );
 		add_action( 'save_post_post', array( $this, 'flush' ) );
+		add_filter( 'shoptimizer_single_post_posted_on_html', array( $this, 'updated_date' ) );
+	}
+
+	/** Ajoute « Aggiornato il … » aux seuls articles réellement réécrits. */
+	public function updated_date( $html ) {
+		$time = strtotime( (string) get_post_meta( get_the_ID(), self::UPDATED, true ) );
+		if ( ! $time || ! is_singular( 'post' ) ) {
+			return $html;
+		}
+		return $html . '<span class="tu-updated">Aggiornato il ' . esc_html( date_i18n( get_option( 'date_format' ), $time ) ) . '</span>';
 	}
 
 	public function flush() {
@@ -329,6 +342,16 @@ final class TU_Seo {
 			return $content;
 		}
 
+		// Un seul encadré dans le texte, vers l'article le plus proche ; la liste de fin garde les autres.
+		if ( count( $ids ) > 2 ) {
+			$parts = preg_split( '~(?=<h2\b)~i', $content );
+			if ( count( $parts ) >= 5 ) {
+				$near = array_shift( $ids );
+				array_splice( $parts, (int) ceil( count( $parts ) / 2 ), 0, '<p class="tu-near">Leggi anche: <a href="' . esc_url( get_permalink( $near ) ) . '">' . esc_html( get_the_title( $near ) ) . '</a></p>' );
+				$content = implode( '', $parts );
+			}
+		}
+
 		$html = '<section class="tu-links"><h2>Altri tutorial che potrebbero piacerti</h2>' . $this->links( $ids );
 		$term = $this->collection_for( get_the_title() );
 		if ( $term ) {
@@ -404,7 +427,7 @@ final class TU_Seo {
 			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-works{display:grid;grid-template-columns:repeat(2,minmax(0,320px));gap:1em}.tu-author-works figure{margin:0}.tu-author-works img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px}.tu-author-works figcaption{margin-top:.5em;font-size:.9em}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
 		}
 		if ( is_singular( 'post' ) ) {
-			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a{text-decoration:underline}</style>\n";
+			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a,.tu-near a{text-decoration:underline}.tu-updated{display:block;font-size:13px;color:#6b5a47}.tu-near{margin:1.5em 0;padding:.8em 1.1em;background:#f9f4ee;border-left:4px solid #7a4b1e}</style>\n";
 		}
 		if ( is_singular( 'post' ) || ( function_exists( 'is_product_category' ) && is_product_category() ) ) {
 			echo "<style id=\"tu-seo\">.tu-links{clear:both;margin:2.5em 0 1.5em;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-links h2{margin:0 0 .6em;font-size:1.25em}.tu-links ul{margin:0 0 0 1.2em}.tu-links li{margin:0 0 .5em}.tu-links p{margin:1em 0 0}.tu-links a{text-decoration:underline}</style>\n";
