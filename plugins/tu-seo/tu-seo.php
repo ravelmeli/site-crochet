@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
  * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur et crédits des vidéos. Désactiver l'extension retire tout.
- * Version:     1.4.0
+ * Version:     1.5.0
  * License:     GPL-2.0-or-later
  */
 
@@ -371,7 +371,7 @@ final class TU_Seo {
 		$html  = '<div class="tu-author"><div class="tu-author-top">' . get_avatar( $user->ID, 192, '', $user->display_name );
 		$html .= '<div><p class="tu-author-role">Autrice dei tutorial di ' . esc_html( get_bloginfo( 'name' ) ) . '</p>';
 		$html .= '<p class="tu-author-count">' . esc_html( number_format_i18n( $count ) ) . ' guide pubblicate</p></div></div>';
-		$html .= wpautop( wp_kses_post( $user->description ) ) . '<div class="tu-author-guides">';
+		$html .= wpautop( wp_kses_post( $user->description ) ) . $this->author_works( $user ) . '<div class="tu-author-guides">';
 		foreach ( self::AUTHOR_GUIDES as $theme => $guides ) {
 			$items = '';
 			foreach ( $guides as $id => $label ) {
@@ -387,9 +387,21 @@ final class TU_Seo {
 		return $html . '<h2 class="tu-author-last">Gli ultimi tutorial</h2></div>';
 	}
 
+	/** Photos des créations : identifiants de médias dans la méta utilisateur « tu_author_works ». */
+	private function author_works( $user ) {
+		$html = '';
+		foreach ( (array) get_user_meta( $user->ID, 'tu_author_works', true ) as $id ) {
+			$img = $id ? wp_get_attachment_image( (int) $id, 'full', false, array( 'sizes' => '(max-width: 600px) 45vw, 320px' ) ) : '';
+			if ( $img ) {
+				$html .= '<figure>' . $img . '<figcaption>' . esc_html( wp_get_attachment_caption( (int) $id ) ) . '</figcaption></figure>';
+			}
+		}
+		return $html ? '<h2 class="tu-author-last">Alcune creazioni di ' . esc_html( $user->first_name ? $user->first_name : $user->display_name ) . '</h2><div class="tu-author-works">' . $html . '</div>' : '';
+	}
+
 	public function css() {
 		if ( is_author() ) {
-			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
+			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-works{display:grid;grid-template-columns:repeat(2,minmax(0,320px));gap:1em}.tu-author-works figure{margin:0}.tu-author-works img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px}.tu-author-works figcaption{margin-top:.5em;font-size:.9em}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
 		}
 		if ( is_singular( 'post' ) ) {
 			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a{text-decoration:underline}</style>\n";
