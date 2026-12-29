@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
- * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur, crédits des vidéos et date de mise à jour. Désactiver l'extension retire tout.
- * Version:     1.6.1
+ * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur, crédits des vidéos, date de mise à jour, taille des titres, article suivant et question aux lectrices. Désactiver l'extension retire tout.
+ * Version:     1.7.0
  * License:     GPL-2.0-or-later
  */
 
@@ -55,6 +55,12 @@ final class TU_Seo {
 	/** Date (AAAA-MM-JJ) de la dernière vraie réécriture, saisie à la main : une retouche mineure ne compte pas. */
 	const UPDATED = 'tu_seo_updated';
 
+	/** Article conseillé à la fin : [ 'id' => article, 'text' => phrase d'accroche ]. */
+	const NEXT = 'tu_seo_next';
+
+	/** Question posée au-dessus du formulaire de commentaire. */
+	const QUESTION = 'tu_seo_question';
+
 	public function __construct() {
 		add_filter( 'rank_math/json_ld', array( $this, 'json_ld' ), 99 );
 		add_filter( 'the_content', array( $this, 'post_content' ), 100000 );
@@ -64,6 +70,32 @@ final class TU_Seo {
 		add_action( 'wp_head', array( $this, 'css' ), 101 );
 		add_action( 'save_post_post', array( $this, 'flush' ) );
 		add_filter( 'shoptimizer_single_post_posted_on_html', array( $this, 'updated_date' ) );
+		add_filter( 'comment_form_defaults', array( $this, 'comment_question' ), 20 );
+		add_action( 'pre_ping', array( $this, 'no_self_ping' ) );
+	}
+
+	/** Remplace « Lascia un commento » par une question liée à l'article. */
+	public function comment_question( $defaults ) {
+		$question = is_singular( 'post' ) ? get_post_meta( get_the_ID(), self::QUESTION, true ) : '';
+		if ( $question ) {
+			$defaults['title_reply'] = esc_html( $question );
+		}
+		return $defaults;
+	}
+
+	/** Un lien vers un autre article du site ne doit pas y créer un faux commentaire. */
+	public function no_self_ping( &$links ) {
+		foreach ( $links as $key => $link ) {
+			if ( 0 === strpos( $link, home_url( '/' ) ) ) {
+				unset( $links[ $key ] );
+			}
+		}
+	}
+
+	/** Grand lien avec image vers l'étape suivante. */
+	private function next_card( $next ) {
+		return '<a class="tu-next" href="' . esc_url( get_permalink( $next['id'] ) ) . '">' . get_the_post_thumbnail( $next['id'], 'medium_large', array( 'alt' => '', 'loading' => 'lazy' ) )
+			. '<span><small>' . esc_html( $next['text'] ) . '</small><strong>' . esc_html( html_entity_decode( get_the_title( $next['id'] ), ENT_QUOTES, 'UTF-8' ) ) . ' →</strong></span></a>';
 	}
 
 	/** Ajoute « Aggiornato il … » aux seuls articles réellement réécrits. */
@@ -338,8 +370,13 @@ final class TU_Seo {
 		if ( $next && $next !== $id && ! in_array( $next, $ids, true ) ) {
 			$ids[] = $next;
 		}
+		$card = get_post_meta( $id, self::NEXT, true );
+		$card = is_array( $card ) && 'publish' === get_post_status( $card['id'] ?? 0 ) ? $card : null;
+		if ( $card ) {
+			$ids = array_values( array_diff( $ids, array( (int) $card['id'] ) ) );
+		}
 		if ( ! $ids ) {
-			return $content;
+			return $content . ( $card ? $this->next_card( $card ) : '' );
 		}
 
 		// Un seul encadré dans le texte, vers l'article le plus proche ; la liste de fin garde les autres.
@@ -352,7 +389,7 @@ final class TU_Seo {
 			}
 		}
 
-		$html = '<section class="tu-links"><h2>Altri tutorial che potrebbero piacerti</h2>' . $this->links( $ids );
+		$html = ( $card ? $this->next_card( $card ) : '' ) . '<section class="tu-links"><h2>Altri tutorial che potrebbero piacerti</h2>' . $this->links( $ids );
 		$term = $this->collection_for( get_the_title() );
 		if ( $term ) {
 			$html .= '<p>Preferisci una borsa già pronta? Scopri la collezione <a href="' . esc_url( get_term_link( $term ) ) . '">' . esc_html( $term->name ) . '</a>.</p>';
@@ -427,7 +464,11 @@ final class TU_Seo {
 			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-works{display:grid;grid-template-columns:repeat(2,minmax(0,320px));gap:1em}.tu-author-works figure{margin:0}.tu-author-works img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px}.tu-author-works figcaption{margin-top:.5em;font-size:.9em}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
 		}
 		if ( is_singular( 'post' ) ) {
-			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a,.tu-near a{text-decoration:underline}.tu-updated{display:block;font-size:13px;color:#6b5a47}.tu-near{margin:1.5em 0;padding:.8em 1.1em;background:#f9f4ee;border-left:4px solid #7a4b1e}</style>\n";
+			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a,.tu-near a{text-decoration:underline}.tu-updated{display:block;font-size:13px;color:#6b5a47}.tu-near{margin:1.5em 0;padding:.8em 1.1em;background:#f9f4ee;border-left:4px solid #7a4b1e}"
+				. '.single-post .entry-content h2{font-size:clamp(1.5rem,1.4rem + .4vw,1.75rem);line-height:1.25}.single-post .entry-content h3{font-size:clamp(1.1875rem,1.14rem + .2vw,1.3125rem);line-height:1.35}.single-post .entry-content h4{font-size:1.0625rem;line-height:1.4}.single-post .entry-content .tu-links h2{font-size:1.25rem}.single-post .entry-content :is(h2,h3)[id]{scroll-margin-top:90px}'
+				. '.tu-brief{margin:1.2em 0 1.5em;padding:1.1em 1.25em;background:#f9f4ee;border-radius:8px}.tu-brief ul{margin:0 0 0 1.2em}.tu-brief li{margin:0 0 .35em}.tu-brief .tu-brief-t{margin:0 0 .5em;font-size:1.15em;font-weight:600;color:#111}.tu-jump{display:flex;flex-wrap:wrap;gap:8px;margin:1em 0 0}.tu-jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;background:#fff;border:1px solid #7a4b1e;border-radius:22px;color:#7a4b1e;font-weight:600;font-size:.95em;text-decoration:none}.tu-jump a:hover,.tu-jump a:focus-visible{background:#7a4b1e;color:#fff}'
+				. '.tu-next{display:block;clear:both;margin:2em 0 0;border:1px solid #e3d5c2;border-radius:8px;overflow:hidden;background:#fff}.tu-next img{display:block;width:100%;height:auto;margin:0;border-radius:0}.tu-next span{display:block;padding:1em 1.25em 1.1em}.tu-next small{display:block;font-size:.95em;color:#6b5a47}.tu-next strong{display:block;margin-top:.2em;font-size:1.2em;line-height:1.35;color:#7a4b1e;text-decoration:underline}@media(min-width:600px){.tu-next{display:flex;align-items:center}.tu-next img{width:44%;flex:none}}'
+				. "</style>\n";
 		}
 		if ( is_singular( 'post' ) || ( function_exists( 'is_product_category' ) && is_product_category() ) ) {
 			echo "<style id=\"tu-seo\">.tu-links{clear:both;margin:2.5em 0 1.5em;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-links h2{margin:0 0 .6em;font-size:1.25em}.tu-links ul{margin:0 0 0 1.2em}.tu-links li{margin:0 0 .5em}.tu-links p{margin:1em 0 0}.tu-links a{text-decoration:underline}</style>\n";
