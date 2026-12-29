@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
  * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides. Désactiver l'extension retire tout.
- * Version:     1.1.0
+ * Version:     1.2.1
  * License:     GPL-2.0-or-later
  */
 
@@ -25,6 +25,28 @@ final class TU_Seo {
 		'bors'                                 => 'borse-uncinetto',
 	);
 
+	/** Guides mis en avant sur la page auteur : thème => article => libellé. */
+	const AUTHOR_GUIDES = array(
+		'Per iniziare'           => array(
+			12984 => 'Fare la catenella',
+			13000 => 'Lavorare il punto basso',
+			13008 => 'Fare il cerchio magico',
+			13089 => 'Creare la prima borsa',
+		),
+		'Modelli di borse'       => array(
+			13123 => 'Borsa a secchiello',
+			13125 => 'Borsa a tracolla',
+			13479 => 'Borsa in rafia',
+			13137 => 'Borsa granny',
+		),
+		'Rifiniture e assemblaggio' => array(
+			13095 => 'Cucire la fodera',
+			13085 => 'Attaccare la cerniera',
+			13083 => 'Attaccare i manici',
+			12648 => 'Irrigidire la borsa',
+		),
+	);
+
 	/** Mots trop fréquents pour rapprocher deux articles. */
 	const STOP = 'come fare una uno del della delle degli dei con per all alla alle allo dal dalla che non nel nella tuo tua tuoi tue piu passo dopo uncinetto tutorial guida segreto trucco metodo perfetto perfetta perfetti facile facili risultato creare crea realizzare subito ora lavoro lavori minuti principianti ecco';
 
@@ -32,6 +54,7 @@ final class TU_Seo {
 		add_filter( 'rank_math/json_ld', array( $this, 'json_ld' ), 99 );
 		add_filter( 'the_content', array( $this, 'post_content' ), 100000 );
 		add_action( 'woocommerce_after_shop_loop', array( $this, 'category_guides' ), 50 );
+		add_filter( 'get_the_archive_description', array( $this, 'author_profile' ), 100 );
 		add_action( 'wp_head', array( $this, 'css' ), 101 );
 		add_action( 'save_post_post', array( $this, 'flush' ) );
 	}
@@ -60,6 +83,9 @@ final class TU_Seo {
 		if ( function_exists( 'is_product' ) && is_product() ) {
 			$data = $this->offer_policies( $data );
 		}
+		if ( is_author() ) {
+			$data = $this->author_schema( $data );
+		}
 		if ( is_page( self::FAQ_PAGE ) ) {
 			$faq = $this->faq_entities( self::FAQ_PAGE );
 			if ( $faq ) {
@@ -69,6 +95,24 @@ final class TU_Seo {
 					'inLanguage' => 'it-IT',
 					'mainEntity' => $faq,
 				);
+			}
+		}
+		return $data;
+	}
+
+	/** Relie la page de profil à la personne et indique les sujets de ses articles. */
+	private function author_schema( $data ) {
+		$person = null;
+		foreach ( $data as $key => $node ) {
+			if ( is_array( $node ) && 'Person' === ( $node['@type'] ?? '' ) && isset( $node['@id'] ) ) {
+				$person                    = $node['@id'];
+				$data[ $key ]['jobTitle']   = 'Autrice dei tutorial';
+				$data[ $key ]['knowsAbout'] = array( 'Uncinetto', 'Borse all\'uncinetto', 'Punti base dell\'uncinetto', 'Filati e rafia' );
+			}
+		}
+		foreach ( $data as $key => $node ) {
+			if ( $person && is_array( $node ) && 'ProfilePage' === ( $node['@type'] ?? '' ) ) {
+				$data[ $key ]['mainEntity'] = array( '@id' => $person );
 			}
 		}
 		return $data;
@@ -285,7 +329,36 @@ final class TU_Seo {
 		}
 	}
 
+	/** Page auteur : photo, présentation, guides par thème et contact. */
+	public function author_profile( $description ) {
+		if ( ! is_author() || is_paged() || ! is_main_query() ) {
+			return $description;
+		}
+		$user  = get_queried_object();
+		$count = (int) count_user_posts( $user->ID, 'post', true );
+		$html  = '<div class="tu-author"><div class="tu-author-top">' . get_avatar( $user->ID, 192, '', $user->display_name );
+		$html .= '<div><p class="tu-author-role">Autrice dei tutorial di ' . esc_html( get_bloginfo( 'name' ) ) . '</p>';
+		$html .= '<p class="tu-author-count">' . esc_html( number_format_i18n( $count ) ) . ' guide pubblicate</p></div></div>';
+		$html .= wpautop( wp_kses_post( $user->description ) ) . '<div class="tu-author-guides">';
+		foreach ( self::AUTHOR_GUIDES as $theme => $guides ) {
+			$items = '';
+			foreach ( $guides as $id => $label ) {
+				if ( 'publish' === get_post_status( $id ) ) {
+					$items .= '<li><a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( $label ) . '</a></li>';
+				}
+			}
+			if ( $items ) {
+				$html .= '<div><h2>' . esc_html( $theme ) . '</h2><ul>' . $items . '</ul></div>';
+			}
+		}
+		$html .= '</div><p>Hai una domanda su un tutorial? <a href="' . esc_url( home_url( '/contattaci/' ) ) . '">Scrivici</a> oppure scopri <a href="' . esc_url( home_url( '/chi-siamo/' ) ) . '">chi siamo</a>.</p>';
+		return $html . '<h2 class="tu-author-last">Gli ultimi tutorial</h2></div>';
+	}
+
 	public function css() {
+		if ( is_author() ) {
+			echo "<style id=\"tu-seo-author\">.tu-author-top{display:flex;align-items:center;gap:1.1em;margin:.6em 0 1.2em}.tu-author .tu-author-top img{width:96px;max-width:none;height:96px;object-fit:cover;border-radius:50%;flex:none}.tu-author p{margin:0 0 1em}.tu-author .tu-author-role{margin:0;font-weight:600;color:#111}.tu-author .tu-author-count{margin:.2em 0 0}.tu-author-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.2em;margin:1.5em 0;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-author-guides h2{margin:0 0 .5em;font-size:1.1em}.tu-author-guides ul{margin:0 0 0 1.2em}.tu-author-guides li{margin:0 0 .4em}.tu-author a{text-decoration:underline}.tu-author .tu-author-last{margin:1.5em 0 .5em;font-size:1.5em}</style>\n";
+		}
 		if ( is_singular( 'post' ) || ( function_exists( 'is_product_category' ) && is_product_category() ) ) {
 			echo "<style id=\"tu-seo\">.tu-links{clear:both;margin:2.5em 0 1.5em;padding:1.25em 1.5em;background:#f9f4ee;border-radius:8px}.tu-links h2{margin:0 0 .6em;font-size:1.25em}.tu-links ul{margin:0 0 0 1.2em}.tu-links li{margin:0 0 .5em}.tu-links p{margin:1em 0 0}.tu-links a{text-decoration:underline}</style>\n";
 		}
