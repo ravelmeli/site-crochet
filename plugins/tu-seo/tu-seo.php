@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tutorial Uncinetto – SEO Italia
  * Description: Complète Rank Math : données structurées pour l'Italie, livraison et retours, FAQ, liens internes entre articles, catégories et guides, page auteur, crédits des vidéos, date de mise à jour, taille des titres, article suivant et question aux lectrices. Désactiver l'extension retire tout.
- * Version:     1.7.0
+ * Version:     1.7.1
  * License:     GPL-2.0-or-later
  */
 
@@ -50,7 +50,7 @@ final class TU_Seo {
 	);
 
 	/** Mots trop fréquents pour rapprocher deux articles. */
-	const STOP = 'come fare una uno del della delle degli dei con per all alla alle allo dal dalla che non nel nella tuo tua tuoi tue piu passo dopo uncinetto tutorial guida segreto trucco metodo perfetto perfetta perfetti facile facili risultato creare crea realizzare subito ora lavoro lavori minuti principianti ecco segui trend nuovo nuova anno questo questa questi veloce originale super completo completa semplice';
+	const STOP = 'come fare una uno del della delle degli dei con per all alla alle allo dal dalla che non nel nella tuo tua tuoi tue piu passo dopo uncinetto tutorial guida segreto trucco metodo perfetto perfetta perfetti facile facili risultato creare crea realizzare subito ora lavoro lavori minuti principianti ecco segui trend nuovo nuova anno questo questa questi veloce originale super completo completa semplice schema schemi misura misure gratis';
 
 	/** Date (AAAA-MM-JJ) de la dernière vraie réécriture, saisie à la main : une retouche mineure ne compte pas. */
 	const UPDATED = 'tu_seo_updated';
@@ -466,7 +466,7 @@ final class TU_Seo {
 		if ( is_singular( 'post' ) ) {
 			echo "<style id=\"tu-seo-credit\">.tu-credit{display:block;margin:.4em 0 1.2em;font-size:.9em}.tu-credit a,.tu-near a{text-decoration:underline}.tu-updated{display:block;font-size:13px;color:#6b5a47}.tu-near{margin:1.5em 0;padding:.8em 1.1em;background:#f9f4ee;border-left:4px solid #7a4b1e}"
 				. '.single-post .entry-content h2{font-size:clamp(1.5rem,1.4rem + .4vw,1.75rem);line-height:1.25}.single-post .entry-content h3{font-size:clamp(1.1875rem,1.14rem + .2vw,1.3125rem);line-height:1.35}.single-post .entry-content h4{font-size:1.0625rem;line-height:1.4}.single-post .entry-content .tu-links h2{font-size:1.25rem}.single-post .entry-content :is(h2,h3)[id]{scroll-margin-top:90px}'
-				. '.tu-brief{margin:1.2em 0 1.5em;padding:1.1em 1.25em;background:#f9f4ee;border-radius:8px}.tu-brief ul{margin:0 0 0 1.2em}.tu-brief li{margin:0 0 .35em}.tu-brief .tu-brief-t{margin:0 0 .5em;font-size:1.15em;font-weight:600;color:#111}.tu-jump{display:flex;flex-wrap:wrap;gap:8px;margin:1em 0 0}.tu-jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;background:#fff;border:1px solid #7a4b1e;border-radius:22px;color:#7a4b1e;font-weight:600;font-size:.95em;text-decoration:none}.tu-jump a:hover,.tu-jump a:focus-visible{background:#7a4b1e;color:#fff}'
+				. '.single-post .entry-content table{border-collapse:collapse}.single-post .entry-content :is(th,td){padding:.55em .7em .55em 0;border-bottom:1px solid #e3d5c2;vertical-align:top}.tu-brief{margin:1.2em 0 1.5em;padding:1.1em 1.25em;background:#f9f4ee;border-radius:8px}.tu-brief ul{margin:0 0 0 1.2em}.tu-brief li{margin:0 0 .35em}.tu-brief .tu-brief-t{margin:0 0 .5em;font-size:1.15em;font-weight:600;color:#111}.tu-jump{display:flex;flex-wrap:wrap;gap:8px;margin:1em 0 0}.tu-jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;background:#fff;border:1px solid #7a4b1e;border-radius:22px;color:#7a4b1e;font-weight:600;font-size:.95em;text-decoration:none}.tu-jump a:hover,.tu-jump a:focus-visible{background:#7a4b1e;color:#fff}'
 				. '.tu-next{display:block;clear:both;margin:2em 0 0;border:1px solid #e3d5c2;border-radius:8px;overflow:hidden;background:#fff}.tu-next img{display:block;width:100%;height:auto;margin:0;border-radius:0}.tu-next span{display:block;padding:1em 1.25em 1.1em}.tu-next small{display:block;font-size:.95em;color:#6b5a47}.tu-next strong{display:block;margin-top:.2em;font-size:1.2em;line-height:1.35;color:#7a4b1e;text-decoration:underline}@media(min-width:600px){.tu-next{display:flex;align-items:center}.tu-next img{width:44%;flex:none}}'
 				. "</style>\n";
 		}
